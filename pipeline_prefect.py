@@ -11,6 +11,7 @@ PYTHON_BIN = VENV_DIR / "bin" / "python"
 MAIN_PY = Path("main.py")
 MODEL_PATH = Path("classifier.joblib")
 CODE_FILES = ["model_pipeline.py", "main.py", "pipeline_prefect.py"]
+REPO_URL = "https://github.com/NadineEddouch/churn-mlops-prefect.git"
 
 
 def _run(cmd):
@@ -26,6 +27,16 @@ def _run(cmd):
         logger.warning(result.stderr)
     if result.returncode != 0:
         raise RuntimeError(f"Échec ({result.returncode}) : {' '.join(cmd)}")
+
+
+# ---------- Tasks : récupération du projet ----------
+@task(name="fetch-project")
+def fetch_project():
+    """Récupère le projet depuis le dépôt Git distant."""
+    if Path(".git").exists():
+        _run(["git", "pull", "origin", "main"])
+    else:
+        _run(["git", "clone", REPO_URL, "."])
 
 
 # ---------- Tasks : code ----------
@@ -92,6 +103,7 @@ def flow_install():
 
 @flow(name="code", log_prints=True)
 def flow_code():
+    fetch_project()
     install_dependencies()
     format_code()
     check_quality()
@@ -113,6 +125,7 @@ def flow_evaluate():
 
 @flow(name="all", log_prints=True)
 def flow_all():
+    fetch_project()
     install_dependencies()
     format_code()
     check_quality()
